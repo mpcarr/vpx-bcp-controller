@@ -67,6 +67,57 @@ Copy `native/dist/plugins/bcp` to the VPX plugins directory. It contains
 `plugin-bcp.dylib`). The GitHub Actions workflow builds/tests Windows x64, Linux
 x64/AArch64 and macOS universal packages; it does not publish releases.
 
+## Bundled VBScript side script
+
+The plugin package includes `vpx-bcp.vbs` and `vpx-bcp.LICENSE` beside
+`plugin.cfg` and the native library. This is the standalone BCP client,
+compatibility release 1.0.0 / script API 1; it needs no GLF runtime. Keep the
+whole `bcp` folder together when installing or updating the plugin.
+
+With the package installed in `plugins/bcp` under VPX's application or user
+preferences directory, load it explicitly from the table:
+
+```vbscript
+ExecuteGlobal GetTextFile("plugins/bcp/vpx-bcp.vbs")
+
+Dim media
+Set media = CreateVpxBcpController()
+Set media.Transport = CreatePluginObject("BCP.Controller")
+' Attach to a Godot media project already listening on port 5050.
+media.Connect 5050, "", True, "", ""
+```
+
+The explicit transport selects this native plugin. The wrapper otherwise uses
+the historical COM controller. No separate copy in VPX's global Scripts folder
+is needed. VPX does not automatically execute scripts next to a plugin; the
+include above is required. For a macOS plugin installed inside the application
+bundle's `Contents/PlugIns`, use `../PlugIns/bcp/vpx-bcp.vbs` instead, or install
+the package in the user preferences `plugins/bcp` folder to use the same include
+on every platform.
+
+Your table owns the timer calling `media.GetMessages()`, the `hello`/reset
+handshake, player state and incoming event handling. Call `media.Disconnect`
+when the table exits. The wrapper drains the native `ReadMessage()` queue, so
+its `GetMessages()` does not need an additional adapter.
+
+GMC packages the identical client for production use. Load only the selected
+plugin's copy: `plugins/bcp/vpx-bcp.vbs` during development or
+`plugins/gmc/vpx-bcp.vbs` in production, then inject `BCP.Controller` or
+`GMC.Controller` respectively. Loading both copies redeclares the same classes.
+The script has no automatic transport or dev/production selection.
+
+For GLF, the full `vpx-glf.vbs` already contains this client: keep its existing
+include without loading the side script again. Tables choosing the plugin's
+side script can pair it with `vpx-glf-core.vbs`, loading both before GLF starts
+and selecting their transport through `glf_bcpTransportFactory`.
+
+The files in `native/scripts/` are a vendored release from the standalone
+`vpx-bcp` project, matching GLF's pinned client. Update the script and MIT
+license together with GMC's `scripts/` copy. The existing CMake staging/install
+and CI artifact steps include them; no npm commands or extra build scripts
+are needed. Protocol changes and the GMC missing-PCK fallback are outside this
+packaging change.
+
 ## Script API
 
 | Call | Behavior |

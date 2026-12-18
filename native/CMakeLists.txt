@@ -31,10 +31,22 @@ endif()
 set_target_properties(BCPPlugin PROPERTIES
   LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins/bcp"
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins/bcp")
+# Ship the standalone client with the native plugin. Refresh side files even
+# when only the script changes and the native library does not need relinking.
+set(BCP_SIDE_FILES plugin.cfg scripts/vpx-bcp.vbs scripts/vpx-bcp.LICENSE)
 add_custom_command(TARGET BCPPlugin POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/plugin.cfg" "$<TARGET_FILE_DIR:BCPPlugin>/plugin.cfg")
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    ${BCP_SIDE_FILES} "$<TARGET_FILE_DIR:BCPPlugin>"
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  VERBATIM)
+add_custom_target(bcp-side-files ALL
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    ${BCP_SIDE_FILES} "$<TARGET_FILE_DIR:BCPPlugin>"
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  VERBATIM)
+add_dependencies(bcp-side-files BCPPlugin)
 install(TARGETS BCPPlugin LIBRARY DESTINATION plugins/bcp RUNTIME DESTINATION plugins/bcp)
-install(FILES plugin.cfg DESTINATION plugins/bcp)
+install(FILES ${BCP_SIDE_FILES} DESTINATION plugins/bcp)
 include(CTest)
 option(BCP_BUILD_BENCHMARKS "Build the standalone decoder/frame benchmark" OFF)
 if(BCP_BUILD_BENCHMARKS)
